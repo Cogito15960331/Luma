@@ -1,0 +1,47 @@
+name: Publish verified Luma 1.2.6.2
+on:
+  push:
+    branches: [publish-luma-1.2.6.2]
+permissions:
+  contents: write
+concurrency: luma-release-1-2-6-2
+jobs:
+  release:
+    if: github.repository == 'Cogito15960331/Luma'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check the signed APK and publish v1.2.6.2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: Cogito15960331/Luma
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/Cogito15960331/Luma/git/ref/heads/main --jq .object.sha)" = "36bd90da4aaffc196f5f53dc3d51e3e7bdc398eb"
+          test "$(gh api repos/Cogito15960331/Luma/releases --jq 'length')" = 0
+          gh api -H 'Accept: application/vnd.github.raw+json' repos/Cogito15960331/Luma/git/blobs/3c94a450509cf4811dada4350522f26f955f3496 > Luma.apk
+          echo '00694e06ebe2705bc7e1494bdb507bbf99d50d555ba4f877f8662880ca6ccede  Luma.apk' | sha256sum -c -
+          cat > notes.md <<'END_NOTES'
+          ## 安裝
+          請在下方 Assets 下載 **Luma.apk**，支援 Android 8.0 以上。使用 1.2.5 起的同簽章正式版可直接覆蓋更新。建議房主與訪客都升級後再建立新房間。
+          
+          ## 本版更新
+          - 新增洛雪 TV、劇場 TV 的片源入口與選集支援。
+          - 改善這兩站的廣告橫幅過濾，並處理洛雪 TV 首頁公告，保留播放與選集按鈕。
+          - 移除可可影視內建入口及專用換線功能。仍可在「片源」貼上其他支援的網址。
+          
+          ## 已知限制
+          劇場 TV 部分播放頁需要原站驗證，同步播放與自動下一集尚未完成驗證。
+          
+          **檔案資訊**　同映 1.2.6.2（11） · 9,800,278 bytes
+          
+          SHA-256 `00694e06ebe2705bc7e1494bdb507bbf99d50d555ba4f877f8662880ca6ccede`
+          END_NOTES
+          gh release create v1.2.6.2 Luma.apk --target 36bd90da4aaffc196f5f53dc3d51e3e7bdc398eb --title '同映 1.2.6.2' --notes-file notes.md --latest
+      - name: Confirm public download without authentication
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 5 --retry-all-errors --max-time 30 -o downloaded.apk https://github.com/Cogito15960331/Luma/releases/latest/download/Luma.apk
+          echo '00694e06ebe2705bc7e1494bdb507bbf99d50d555ba4f877f8662880ca6ccede  downloaded.apk' | sha256sum -c -
